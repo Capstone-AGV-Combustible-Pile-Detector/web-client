@@ -1,0 +1,41 @@
+# Pile Watch relay (Rust) — runs the foxglove-bridge relay as a service.
+#
+# The web client is served by nginx (capstone.afrizallea.dev, port 8002),
+# which proxies /ws to this relay, so the relay runs WebSocket-only
+# (WEB_DIR empty) and listens on 127.0.0.1 only.
+#
+# Install:   sudo cp pile-relay.service /etc/systemd/system/
+#            sudo systemctl daemon-reload
+#            sudo systemctl enable --now pile-relay
+# Build:     ./build.sh -b server   (rebuild + restart)
+# Logs:      journalctl -u pile-relay -f
+
+[Unit]
+Description=Pile Watch relay (Rust) — foxglove bridge to dashboard WebSocket
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=afrizal
+Group=afrizal
+WorkingDirectory=/home/afrizal/capstone/server-client/server-rust
+# Upstream: the Pi's ros2_foxglove_bridge through its Cloudflare tunnel.
+# The relay retries with backoff (1s -> 30s) while it is down and keeps
+# serving /ws with the last known state.
+Environment=FOXGLOVE_BRIDGE=wss://rpi-foxglove.afrizallea.dev
+# Downstream: nginx on this box only — not exposed to the LAN.
+Environment=RELAY_HOST=127.0.0.1
+Environment=RELAY_PORT=18080
+# Must match the token the web client stores in localStorage.pileToken.
+Environment=RELAY_TOKEN=pile-watch-dev
+# Empty: WebSocket only (the web client is served by nginx, not the relay).
+Environment=WEB_DIR=
+ExecStart=/home/afrizal/capstone/server-client/server-rust/target/release/pile-relay
+Restart=always
+RestartSec=3
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

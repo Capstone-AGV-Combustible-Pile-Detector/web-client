@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pile Watch</title>
+<style>
+:root{--bg:#f1efe9;--tile:#fbfaf7;--ink:#1e2420;--mute:#6a726c;--line:#e3e0d7;--accent:#1e2420;--accent-ink:#f1efe9;
+--leaf:#cf8a2e;--twig:#7d5b3b;--garbage:#3c80ab;--mix:#c4473d;--hi:#c4473d;--med:#d39a24;--lo:#3a9a62}
+@media (prefers-color-scheme:dark){:root{--bg:#111512;--tile:#1a1f1b;--ink:#e9ede7;--mute:#939c94;--line:#2a312b;--accent:#e9ede7;--accent-ink:#111512;
+--leaf:#e4a455;--twig:#c39e78;--garbage:#76b3d9;--mix:#ee7c71;--hi:#ee7c71;--med:#e8bb55;--lo:#5cc88a}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Avenir Next","Segoe UI",system-ui,sans-serif}
+.wrap{max-width:1180px;margin:0 auto;padding:20px}
+.grid{display:grid;grid-template-columns:repeat(6,1fr);grid-auto-rows:minmax(110px,auto);gap:14px}
+.tile{background:var(--tile);border:1px solid var(--line);border-radius:22px;padding:20px 22px;overflow:hidden;min-width:0}
+.title{grid-column:span 4;display:flex;flex-direction:column;justify-content:space-between}
+.count{grid-column:span 2;grid-row:span 2;background:var(--accent);color:var(--accent-ink);border-color:var(--accent);display:flex;flex-direction:column;justify-content:space-between}
+.risk,.health{grid-column:span 2}
+.map{grid-column:span 4;grid-row:span 2}
+.classes,.stats{grid-column:span 2}
+.gallery,.log{grid-column:span 6}
+@media(max-width:900px){.grid{grid-template-columns:repeat(2,1fr)}
+ .tile{grid-column:span 2!important;grid-row:auto!important}}
+h1{margin:0;font-size:26px;font-weight:700;letter-spacing:-.3px}
+h2{margin:0 0 12px;font-size:14px;font-weight:600;color:var(--mute)}
+.count h2{color:inherit;opacity:.7}
+.sub{color:var(--mute);font-size:13px}
+.status{display:flex;flex-wrap:wrap;gap:14px;align-items:center;font-size:13px;color:var(--mute);margin-top:14px}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--mute);margin-right:7px}
+.dot.on{background:var(--lo)}
+.big{font-size:88px;line-height:1;font-weight:700;letter-spacing:-3px}
+.val{font-size:26px;font-weight:700;letter-spacing:-.5px}
+.badge{display:inline-block;padding:3px 12px;border-radius:12px;font-size:12px;font-weight:700;color:#fff}
+.badge.High{background:var(--hi)}.badge.Medium{background:var(--med)}.badge.Low{background:var(--lo)}
+.bar{display:flex;height:10px;border-radius:6px;overflow:hidden;gap:2px;margin-bottom:18px}
+.legend{display:grid;gap:10px;font-size:14px}
+.legend div,.row{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.sw{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:10px}
+.meter{height:6px;border-radius:4px;background:var(--line);margin:4px 0 12px;overflow:hidden}
+.meter i{display:block;height:100%;background:var(--lo);border-radius:4px}
+.meter i.warn{background:var(--med)}.meter i.bad{background:var(--hi)}
+.toolbar{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-bottom:14px;font-size:13px;color:var(--mute)}
+select,input,button{font:inherit;font-size:13px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:7px 12px}
+button{cursor:pointer;font-weight:600}
+button:hover{border-color:var(--ink)}
+.pri{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+:focus-visible{outline:2px solid var(--garbage);outline-offset:2px}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{text-align:left;padding:10px 14px 10px 0;white-space:nowrap;border-bottom:1px solid var(--line)}
+th{color:var(--mute);font-weight:600;font-size:13px}
+tbody tr{cursor:pointer}tbody tr:hover{background:var(--bg)}
+svg text{fill:var(--mute);font-size:11px}
+#map{width:100%;height:auto;display:block}
+.empty{color:var(--mute);padding:16px 0}
+.thumbs{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
+.thumb{border:1px solid var(--line);border-radius:14px;overflow:hidden;background:var(--bg);cursor:pointer;padding:0;text-align:left}
+.thumb svg{display:block;width:100%;height:auto}
+.thumb span{display:flex;justify-content:space-between;padding:6px 10px;font-size:12px;color:var(--mute)}
+dialog{border:1px solid var(--line);border-radius:22px;background:var(--tile);color:var(--ink);padding:20px;max-width:720px;width:92vw}
+dialog::backdrop{background:rgba(0,0,0,.5)}
+dialog svg{width:100%;height:auto;border-radius:14px;display:block;margin:12px 0}
+@media print{.toolbar,#cfg,.gallery{display:none}}
+</style>
+</head>
+<body>
+<div class="wrap"><div class="grid">
+
+  <div class="tile title">
+    <div>
+      <h1>Pile Watch</h1>
+      <div class="sub">Combustible pile detection from the mecanum robot (Pi 5, Hailo-8L, YOLOv11n)</div>
+    </div>
+    <div class="status"><span><i class="dot" id="dot"></i><span id="mode">Demo data</span></span><button id="cfg">Connect robot</button></div>
+  </div>
+
+  <div class="tile count"><h2>Piles detected</h2><div class="big" id="total">0</div></div>
+
+  <div class="tile risk">
+    <h2>Highest risk pile</h2>
+    <div id="riskbox"></div>
+  </div>
+
+  <div class="tile health">
+    <h2>Robot health</h2>
+    <div id="healthbox"></div>
+  </div>
+
+  <div class="tile map">
+    <h2>Location, metres from the start point</h2>
+    <svg id="map" viewBox="0 0 700 250" role="img" aria-label="Map of detections"></svg>
+  </div>
+
+  <div class="tile classes">
+    <h2>Classes</h2>
+    <div class="bar" id="bar"></div>
+    <div class="legend" id="legend"></div>
+  </div>
+
+  <div class="tile stats">
+    <h2>Summary</h2>
+    <div class="row"><span class="sub">Average confidence</span><b id="conf">–</b></div>
+    <div class="row"><span class="sub">Biggest pile, share of frame</span><b id="area">–</b></div>
+    <div class="row"><span class="sub">Last detection</span><b id="last">–</b></div>
+    <div class="row"><span class="sub">High / Medium / Low</span><b id="riskcount">–</b></div>
+  </div>
+
+  <div class="tile gallery">
+    <h2>Latest snapshots</h2>
+    <div class="thumbs" id="thumbs"></div>
+  </div>
+
+  <div class="tile log">
+    <h2>Detection log <span class="sub">(click a row to see its snapshot)</span></h2>
+    <div class="toolbar">
+      <label>Class <select id="fcls"><option value="">All</option></select></label>
+      <label>Risk <select id="frisk"><option value="">All</option><option>High</option><option>Medium</option><option>Low</option></select></label>
+      <label>Min confidence <input id="fconf" type="number" min="0" max="1" step="0.05" value="0.3" style="width:72px"></label>
+      <button id="csv" class="pri">Download CSV</button>
+      <button id="print">Print report</button>
+    </div>
+    <div class="scroll"><table>
+      <thead><tr><th>Time</th><th>Class</th><th>Risk</th><th>Confidence</th><th>Frame area</th><th>Position (x, y)</th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table></div>
+    <div class="empty" id="empty" hidden>No detections match these filters.</div>
+  </div>
+
+</div></div>
+
+<dialog id="dlg">
+  <div class="row"><b id="dtitle"></b><button id="dclose">Close</button></div>
+  <div id="dimg"></div>
+  <div class="sub" id="dinfo"></div>
+</dialog>
+
+<script>
+/* Expected API (served from the Pi):
+   GET {base}/api/detections -> [{id, time (ISO), cls, conf (0-1), area (0-1), x, y,
+        image (optional, URL path like "/snapshots/12.jpg"),
+        boxes (optional, [{cls, conf, x, y, w, h}] with values 0-1 of the image),
+        temp (optional, deg C near the pile)}]
+   GET {base}/api/health -> {cpu_temp, fps, battery (0-100), last_seen (ISO)}
+   cls: dry_leaf | twig | garbage | mix. Enable CORS if this page is hosted elsewhere. */
+const CLS = {
+  dry_leaf:{label:"Dry leaf",color:"var(--leaf)",base:2},
+  twig:{label:"Twig",color:"var(--twig)",base:2},
+  garbage:{label:"Garbage",color:"var(--garbage)",base:1},
+  mix:{label:"Mixed pile",color:"var(--mix)",base:3}
+};
+const $ = id => document.getElementById(id);
+let data = [], health = null, base = "";
+try { base = localStorage.getItem("pileBase") || ""; } catch(e) {}
+
+/* Risk score: class weight + size bonus + heat bonus. High >= 4, Medium = 3, Low <= 2. */
+function risk(d){
+  let s = (CLS[d.cls]?.base || 1) + (d.area > 0.25 ? 2 : d.area > 0.1 ? 1 : 0) + (d.temp > 35 ? 1 : 0);
+  d.score = s; d.risk = s >= 4 ? "High" : s === 3 ? "Medium" : "Low"; return d;
+}
+function demo(){
+  const keys = Object.keys(CLS), out = [], now = Date.now();
+  for (let i=0;i<40;i++){
+    const boxes = Array.from({length:1+Math.floor(Math.random()*2)},()=>({cls:keys[Math.floor(Math.random()*4)],conf:+(0.5+Math.random()*0.45).toFixed(2),
+      x:+(0.1+Math.random()*0.4).toFixed(2),y:+(0.2+Math.random()*0.3).toFixed(2),w:+(0.2+Math.random()*0.3).toFixed(2),h:+(0.2+Math.random()*0.3).toFixed(2)}));
+    out.push({id:i+1,time:new Date(now-(40-i)*90000).toISOString(),cls:boxes[0].cls,conf:boxes[0].conf,
+      area:+(0.03+Math.random()*0.35).toFixed(2),x:+(Math.random()*12).toFixed(1),y:+(Math.random()*4.5).toFixed(1),
+      temp:+(26+Math.random()*14).toFixed(0),boxes});
+  }
+  return out;
+}
+async function load(){
+  if (!base){
+    data = demo().map(risk); health = {cpu_temp:61+Math.round(Math.random()*8),fps:24,battery:78,last_seen:new Date().toISOString()};
+    $("dot").className="dot"; $("mode").textContent="Demo data"; return render();
+  }
+  try {
+    const u = base.replace(/\/$/,"");
+    const r = await fetch(u+"/api/detections"); if (!r.ok) throw new Error(r.status);
+    data = (await r.json()).map(risk);
+    try { const h = await fetch(u+"/api/health"); health = h.ok ? await h.json() : null; } catch(e){ health = null; }
+    $("dot").className="dot on"; $("mode").textContent="Live, "+base;
+  } catch(e){
+    $("dot").className="dot"; $("mode").textContent="Cannot reach "+base+". Check the address and CORS.";
+  }
+  render();
+}
+const fmt = t => new Date(t).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"});
+function filtered(){
+  const c = $("fcls").value, k = $("frisk").value, m = +$("fconf").value || 0;
+  return data.filter(d => (!c || d.cls===c) && (!k || d.risk===k) && d.conf>=m);
+}
+/* Snapshot: real image with boxes when available, otherwise a placeholder frame with the boxes. */
+function snap(d){
+  const boxes = (d.boxes && d.boxes.length ? d.boxes : [{cls:d.cls,conf:d.conf,x:.3,y:.3,w:.4,h:.4}]).map(b => {
+    const c = CLS[b.cls]?.color || "#777";
+    return `<rect x="${b.x*640}" y="${b.y*480}" width="${b.w*640}" height="${b.h*480}" fill="none" stroke="${c}" stroke-width="4"/>
+      <text x="${b.x*640+4}" y="${Math.max(16,b.y*480-6)}" style="fill:${c};font-size:18px;font-weight:700">${CLS[b.cls]?.label||b.cls} ${Math.round(b.conf*100)}%</text>`;
+  }).join("");
+  const bg = d.image ? `<image href="${base.replace(/\/$/,"")+d.image}" width="640" height="480" preserveAspectRatio="xMidYMid slice"/>`
+                     : `<rect width="640" height="480" fill="var(--line)"/><text x="320" y="248" text-anchor="middle" style="font-size:20px">No image saved</text>`;
+  return `<svg viewBox="0 0 640 480" role="img" aria-label="Snapshot of detection ${d.id}">${bg}${boxes}</svg>`;
+}
+function openSnap(id){
+  const d = data.find(x => x.id === id); if (!d) return;
+  $("dtitle").innerHTML = `${CLS[d.cls]?.label||d.cls} <span class="badge ${d.risk}">${d.risk} risk</span>`;
+  $("dimg").innerHTML = snap(d);
+  $("dinfo").textContent = `${fmt(d.time)} · confidence ${Math.round(d.conf*100)}% · frame area ${Math.round(d.area*100)}% · position ${d.x}, ${d.y}` + (d.temp ? ` · ${d.temp}°C nearby` : "");
+  $("dlg").showModal();
+}
+function meter(label, value, text, pct, warnAt, badAt){
+  const cls = pct >= badAt ? "bad" : pct >= warnAt ? "warn" : "";
+  return `<div class="row"><span class="sub">${label}</span><b>${text}</b></div><div class="meter"><i class="${cls}" style="width:${Math.min(100,pct)}%"></i></div>`;
+}
+function render(){
+  const rows = filtered(), n = rows.length;
+  $("total").textContent = n;
+  $("conf").textContent = n ? Math.round(rows.reduce((a,d)=>a+d.conf,0)/n*100)+"%" : "–";
+  $("area").textContent = n ? Math.round(Math.max(...rows.map(d=>d.area))*100)+"%" : "–";
+  $("last").textContent = n ? fmt(rows[n-1].time) : "–";
+  const rc = {High:0,Medium:0,Low:0}; rows.forEach(d => rc[d.risk]++);
+  $("riskcount").textContent = `${rc.High} / ${rc.Medium} / ${rc.Low}`;
+
+  const top = rows.slice().sort((a,b)=>b.score-a.score || b.area-a.area)[0];
+  $("riskbox").innerHTML = top
+    ? `<span class="badge ${top.risk}">${top.risk}</span>
+       <div class="val" style="margin:8px 0 2px">${CLS[top.cls]?.label||top.cls}</div>
+       <div class="sub">${Math.round(top.area*100)}% of frame · at ${top.x}, ${top.y} · ${fmt(top.time)}</div>
+       <p style="margin:12px 0 0"><button data-id="${top.id}" class="open">Open snapshot</button></p>`
+    : `<div class="empty">No piles to rate yet.</div>`;
+
+  $("healthbox").innerHTML = health
+    ? meter("CPU temperature", 0, health.cpu_temp+"°C", health.cpu_temp/85*100, 82, 90)
+      + meter("Battery", 0, health.battery+"%", 100-health.battery, 60, 80)
+      + `<div class="row"><span class="sub">Inference</span><b>${health.fps} FPS</b></div>
+         <div class="row"><span class="sub">Last heartbeat</span><b>${fmt(health.last_seen)}</b></div>`
+    : `<div class="empty">No health data. The robot needs to serve /api/health.</div>`;
+
+  const counts = {}; Object.keys(CLS).forEach(k => counts[k] = 0);
+  rows.forEach(d => { counts[d.cls] = (counts[d.cls]||0) + 1; });
+  $("bar").innerHTML = Object.keys(CLS).filter(k=>counts[k]>0).map(k =>
+    `<div title="${CLS[k].label}: ${counts[k]}" style="flex:${counts[k]};background:${CLS[k].color}"></div>`).join("");
+  $("legend").innerHTML = Object.keys(CLS).map(k =>
+    `<div><span><i class="sw" style="background:${CLS[k].color}"></i>${CLS[k].label}</span><b>${counts[k]}</b></div>`).join("");
+
+  $("thumbs").innerHTML = rows.slice(-6).reverse().map(d =>
+    `<button class="thumb open" data-id="${d.id}" aria-label="Open snapshot ${d.id}">${snap(d)}<span><b>${CLS[d.cls]?.label||d.cls}</b><b class="badge ${d.risk}">${d.risk}</b></span></button>`).join("");
+
+  $("rows").innerHTML = rows.slice().reverse().map(d => `<tr class="open" data-id="${d.id}"><td>${fmt(d.time)}</td>
+    <td><i class="sw" style="background:${CLS[d.cls]?.color||"#777"}"></i>${CLS[d.cls]?.label||d.cls}</td>
+    <td><span class="badge ${d.risk}">${d.risk}</span></td>
+    <td>${Math.round(d.conf*100)}%</td><td>${Math.round(d.area*100)}%</td><td>${d.x}, ${d.y}</td></tr>`).join("");
+  $("empty").hidden = n>0;
+  drawMap(rows);
+}
+function drawMap(rows){
+  const W=700,H=250,p=30;
+  const maxX = Math.max(12,...rows.map(d=>d.x)), maxY = Math.max(5,...rows.map(d=>d.y));
+  let s = "";
+  for (let i=0;i<=4;i++){
+    const gx=p+(W-2*p)*i/4, gy=p+(H-2*p)*i/4;
+    s += `<line x1="${gx}" y1="${p}" x2="${gx}" y2="${H-p}" stroke="var(--line)"/><line x1="${p}" y1="${gy}" x2="${W-p}" y2="${gy}" stroke="var(--line)"/>
+          <text x="${gx}" y="${H-p+17}" text-anchor="middle">${(maxX*i/4).toFixed(0)}</text><text x="${p-8}" y="${gy+4}" text-anchor="end">${(maxY*i/4).toFixed(0)}</text>`;
+  }
+  rows.forEach(d => {
+    const cx = p+(d.x/maxX)*(W-2*p), cy = p+(d.y/maxY)*(H-2*p), r = 4+d.area*20, c = CLS[d.cls]?.color||"#777";
+    s += `<circle cx="${cx}" cy="${cy}" r="${r}" fill="${c}" fill-opacity=".45" stroke="${d.risk==="High"?"var(--hi)":c}" stroke-width="${d.risk==="High"?3:1}" style="cursor:pointer" data-id="${d.id}" class="open"><title>${CLS[d.cls]?.label||d.cls}, ${d.risk} risk</title></circle>`;
+  });
+  $("map").innerHTML = s;
+}
+document.addEventListener("click", e => { const t = e.target.closest(".open"); if (t && t.dataset.id) openSnap(+t.dataset.id); });
+$("dclose").onclick = () => $("dlg").close();
+$("fcls").innerHTML += Object.keys(CLS).map(k=>`<option value="${k}">${CLS[k].label}</option>`).join("");
+["fcls","frisk","fconf"].forEach(id => $(id).addEventListener("input", render));
+$("print").onclick = () => window.print();
+$("cfg").onclick = () => {
+  const v = prompt("Robot address (e.g. http://raspberrypi.local:8000). Leave empty for demo data.", base);
+  if (v === null) return;
+  base = v.trim(); try { localStorage.setItem("pileBase", base); } catch(e) {}
+  load();
+};
+$("csv").onclick = () => {
+  const head = "time,class,risk,confidence,frame_area,x,y\n";
+  const body = filtered().map(d => [d.time,d.cls,d.risk,d.conf,d.area,d.x,d.y].join(",")).join("\n");
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([head+body],{type:"text/csv"}));
+  a.download = "pile-detections.csv"; a.click();
+};
+load(); setInterval(() => { if (base) load(); }, 5000);
+</script>
+</body>
+</html>

@@ -1,0 +1,10 @@
+# Rust
+server-rust/target/
+
+# Web client (web-client/ has its own .gitignore too)
+web-client/node_modules/
+web-client/dist/
+*.local
+
+# Misc
+.DS_Store

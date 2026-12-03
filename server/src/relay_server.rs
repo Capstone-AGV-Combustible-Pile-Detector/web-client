@@ -16,7 +16,7 @@
 //! Auth: if `RELAY_TOKEN` is set, the client's `token` must match it;
 //! otherwise any token (including empty) is accepted.
 //!
-//! Static files: if `WEB_DIR` (default `web-client/dist`) contains a built
+//! Static files: if `WEB_DIR` (default `client/dist`) contains a built
 //! web client, it is served at `/` so one process and one port host both the
 //! dashboard and the WebSocket. The client is hash-routed, so the only path
 //! that needs answering is `/` (index.html) — no SPA fallback is required.
@@ -68,7 +68,7 @@ pub async fn serve(
         "[relay] listening on ws://{addr}/ws (token: {})",
         if state.token.is_empty() { "open" } else { "required" }
     );
-    let web_dir = std::env::var("WEB_DIR").unwrap_or_else(|_| "web-client/dist".into());
+    let web_dir = std::env::var("WEB_DIR").unwrap_or_else(|_| "client/dist".into());
     // `with_state` must come before `fallback_service`: the latter consumes
     // the state and yields a `Router<()>`.
     let app = if std::path::Path::new(&web_dir).is_dir() {

@@ -1,9 +1,9 @@
 # Rust
-server-rust/target/
+server/target/
 
-# Web client (web-client/ has its own .gitignore too)
-web-client/node_modules/
-web-client/dist/
+# Web client (client/ has its own .gitignore too)
+client/node_modules/
+client/dist/
 *.local
 
 # Misc

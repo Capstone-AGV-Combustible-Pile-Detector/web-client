@@ -26,7 +26,7 @@ Pi 5 (robot)                          server                        browser
   `foxgloveMap.js`.
 * **Downstream** — an axum WebSocket server at `/ws` speaking the existing
   Pile Watch relay protocol, so the web client's `RobotSocket` works
-  unchanged. If `WEB_DIR` (default `web-client/dist`) holds a built web
+  unchanged. If `WEB_DIR` (default `client/dist`) holds a built web
   client, the relay also serves it at `/` — one process and one port for
   dashboard + socket (the client is hash-routed, so no SPA fallback is
   needed).
@@ -49,7 +49,7 @@ FOXGLOVE_BRIDGE=wss://rpi-foxglove.afrizallea.dev ./target/release/pile-relay
 | Listen host     | `RELAY_HOST`         | `0.0.0.0`          | where the web client connects             |
 | Listen port     | `RELAY_PORT`         | `8080`             | the relay serves at `<host>:<port>/ws`    |
 | Client token    | `RELAY_TOKEN`        | *(empty = open)*   | if set, the client's `auth.token` must match |
-| Web client dir  | `WEB_DIR`            | `web-client/dist`  | served at `/` if present; missing = WebSocket only |
+| Web client dir  | `WEB_DIR`            | `client/dist`      | served at `/` if present; missing = WebSocket only |
 
 The web client connects to `ws(s)://<host>:<port>/ws` (its Connect dialog
 accepts `http(s)://host[:port]` and appends `/ws` automatically). When the
@@ -134,7 +134,7 @@ journalctl -u pile-relay -f          # logs
 ```
 
 **Single process (local / all-in-one).** Serve the web client from the
-relay itself: point `WEB_DIR` at a built `web-client/dist` and the tunnel
+relay itself: point `WEB_DIR` at a built `client/dist` and the tunnel
 can host the dashboard at the root (`https://<tunnel>/`) with the socket
 at `wss://<tunnel>/ws` — one origin, no separate static host. The
 one-command runner `../run.sh` does exactly that locally.

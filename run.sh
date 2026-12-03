@@ -61,20 +61,20 @@ fi
 
 # 1. Web client build (dist/). Built when missing; --no-build requires it.
 if [[ $NO_BUILD -eq 1 ]]; then
-  [[ -f web-client/dist/index.html ]] || {
-    echo "[run] --no-build given but web-client/dist/index.html is missing — run once without it" >&2
+  [[ -f client/dist/index.html ]] || {
+    echo "[run] --no-build given but client/dist/index.html is missing — run once without it" >&2
     exit 1
   }
-elif [[ ! -f web-client/dist/index.html ]]; then
+elif [[ ! -f client/dist/index.html ]]; then
   echo "[run] building web client (first run)..."
-  (cd web-client && npm run build)
+  (cd client && npm run build)
 fi
 
 # 2. Relay binary (debug build; already built by earlier cargo runs).
-RELAY_BIN=server-rust/target/debug/pile-relay
+RELAY_BIN=server/target/debug/pile-relay
 [[ -x $RELAY_BIN ]] || {
   echo "[run] building pile-relay (first run)..."
-  (cd server-rust && cargo build)
+  (cd server && cargo build)
 }
 
 MOCK_PID=""
@@ -89,14 +89,14 @@ trap cleanup INT TERM HUP
 # 3. Mock bridge (skipped when --bridge points at a real one).
 if [[ -z $BRIDGE ]]; then
   echo "[run] mock bridge on ws://127.0.0.1:$MOCK_PORT (simulating the Pi)"
-  ( cd server-rust && exec ./target/debug/examples/mock_bridge ) &
+  ( cd server && exec ./target/debug/examples/mock_bridge ) &
   MOCK_PID=$!
   BRIDGE="ws://127.0.0.1:$MOCK_PORT"
 fi
 
 # 4. Relay: web client at /, relay protocol at /ws, same port.
 echo "[run] relay on http://localhost:$PORT/  (ws at /ws, bridge: $BRIDGE)"
-FOXGLOVE_BRIDGE="$BRIDGE" RELAY_PORT="$PORT" WEB_DIR="web-client/dist" \
+FOXGLOVE_BRIDGE="$BRIDGE" RELAY_PORT="$PORT" WEB_DIR="client/dist" \
   "$RELAY_BIN" &
 RELAY_PID=$!
 

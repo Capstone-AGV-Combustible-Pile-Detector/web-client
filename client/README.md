@@ -63,7 +63,7 @@ The relay keeps the detection history, so a reconnecting browser gets
 everything it missed. The relay is normally exposed as `wss` through a
 Cloudflare tunnel. Two implementations exist: the original Python relay
 (sibling `server/` project, fed by the Pi's thin WebSocket publisher) and
-the Rust relay (sibling `server-rust/`), which connects directly to the
+the Rust relay (sibling `server/`), which connects directly to the
 Pi's `ros2_foxglove_bridge` and serves this same protocol — either one
 works unchanged.
 

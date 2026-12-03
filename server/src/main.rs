@@ -6,7 +6,7 @@
 //! serves the Pile Watch web client over the existing relay protocol
 //! (auth / hello + replay / detection / health / pose / ping) at `/ws`.
 //!
-//! If `WEB_DIR` (default `web-client/dist`) holds a built web client, the
+//! If `WEB_DIR` (default `client/dist`) holds a built web client, the
 //! relay also serves it at `/` — one process, one port, dashboard + socket.
 //!
 //! Configuration (env or argv):

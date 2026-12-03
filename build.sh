@@ -3,7 +3,7 @@
 #
 #   ./build.sh -b server   build the Rust relay (cargo, release) and
 #                          restart the pile-relay systemd service
-#   ./build.sh -b client   build the web client (vite -> web-client/dist/);
+#   ./build.sh -b client   build the web client (vite -> client/dist/);
 #                          nginx serves that directory from disk, so no
 #                          reload is needed
 #   ./build.sh -b all      client, then server
@@ -17,8 +17,8 @@ usage() {
   cat <<'EOF'
 Usage: ./build.sh -b <server|client|all>
 
-  -b server    cargo build --release (server-rust/) + systemctl restart pile-relay
-  -b client    npm run build (web-client/ -> dist/, picked up by nginx)
+  -b server    cargo build --release (server/) + systemctl restart pile-relay
+  -b client    npm run build (client/ -> dist/, picked up by nginx)
   -b all       client, then server
 
 The service is defined in pile-relay.service (installed to
@@ -38,7 +38,7 @@ done
 
 build_server() {
   echo "[build] server: cargo build --release"
-  (cd server-rust && cargo build --release)
+  (cd server && cargo build --release)
   echo "[build] restarting pile-relay service"
   sudo systemctl restart pile-relay
   sleep 1
@@ -53,8 +53,8 @@ build_server() {
 
 build_client() {
   echo "[build] client: npm run build"
-  (cd web-client && npm run build)
-  echo "[build] done — nginx serves web-client/dist/ (no reload needed)"
+  (cd client && npm run build)
+  echo "[build] done — nginx serves client/dist/ (no reload needed)"
 }
 
 case "$TARGET" in

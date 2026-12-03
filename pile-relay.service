@@ -19,7 +19,7 @@ Wants=network-online.target
 Type=simple
 User=afrizal
 Group=afrizal
-WorkingDirectory=/home/afrizal/capstone/server-client/server-rust
+WorkingDirectory=/home/afrizal/capstone/server-client/server
 # Upstream: the Pi's ros2_foxglove_bridge through its Cloudflare tunnel.
 # The relay retries with backoff (1s -> 30s) while it is down and keeps
 # serving /ws with the last known state.
@@ -31,7 +31,7 @@ Environment=RELAY_PORT=18080
 Environment=RELAY_TOKEN=pile-watch-dev
 # Empty: WebSocket only (the web client is served by nginx, not the relay).
 Environment=WEB_DIR=
-ExecStart=/home/afrizal/capstone/server-client/server-rust/target/release/pile-relay
+ExecStart=/home/afrizal/capstone/server-client/server/target/release/pile-relay
 Restart=always
 RestartSec=3
 NoNewPrivileges=true

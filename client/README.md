@@ -13,7 +13,8 @@ Hash-routed (works on any static file server, no rewrite rules needed):
 
 | Route       | View     | Contents                                                        |
 |-------------|----------|-----------------------------------------------------------------|
-| `/#/`       | Dashboard| 45/55 bento: KPI card (detected + delta, avg confidence meter, high-risk bars), 3-series trend chart (line/bar, legend, vs. previous period), pile-size bars with the 25% threshold, recent detections (risk stats + 8-row table), class mix |
+| `/#/`       | Dashboard| full-width live-camera strip (pi-webrtc) on top, then a 45/55 bento: KPI card (detected + delta, avg confidence meter, high-risk bars), 3-series trend chart (line/bar, legend, vs. previous period), pile-size bars with the 25% threshold, recent detections (risk stats + 8-row table), class mix |
+| `/#/live`   | Live     | the pi-webrtc feed at full size (16:9, letterboxed) with player controls (pause, unmute the Pi's audio) |
 | `/#/map`    | Map      | full-width location map with class legend                       |
 | `/#/log`    | Log      | full detection table: risk pills, search (`/` or Ctrl/⌘K), sortable time/conf/area, checkbox selection → CSV (selected or all), 10/25/50 pagination, print |
 | `/#/gallery`| Gallery  | all snapshots, newest first, click for the snapshot dialog      |
@@ -111,6 +112,47 @@ shows up in the **Topics** view with its schema, routed role, message
 count, last receive and size, and clicking a row shows the latest decoded
 message. The bridge's own `log`/`error` ops are collected in the same view.
 
+- **Live camera (pi-webrtc)** — a second, independent connection,
+  configured in the same dialog ("Camera (pi-webrtc)" section, stored in
+  `localStorage` as `pileCamera`): the Pi's `pi_webrtc` server, reached
+  through its MQTT broker (WebSocket path `/cam`, e.g.
+  `whep.afrizallea.dev`) for one-shot signaling — the browser publishes
+  its SDP offer to `<uid>/offer/<clientId>`; the server answers on
+  `<uid>/answer/<clientId>` and ICE candidates flow over the shared
+  `<uid>/ice/<clientId>` topic, then the broker connection is dropped
+  and all media flows P2P (WebRTC,
+  `video` + `audio` transceivers, both `recvonly` — the browser never
+  sends its microphone, so there is no permission prompt). The camera
+  runs alongside the data source: the Dashboard shows the feed in a
+  full-width strip above the bento and the Live view shows it at full
+  size; the client reconnects with backoff (1s → 30s) on failure. The
+  vendored client lives in `src/lib/piwebrtc/` (AGPL-3.0, see its
+  `LICENSE`); the dashboard wrapper is `src/lib/cameraSocket.js`.
+
+  The media path is P2P, so a browser and a Pi behind NAT need a TURN
+  relay. This deployment uses **Cloudflare Realtime TURN**, which only
+  issues short-lived credentials — and `pi-webrtc` only accepts a fixed
+  username/password, so the Pi's `pi-webrtc` is (re)started per session
+  with fresh ones. The viewer "just clicks connect": the camera socket
+  POSTs the Pi's camera endpoint (`VITE_CAMERA_ENDPOINT`, e.g.
+  `https://whep.afrizallea.dev/camera`) with the relay's access token;
+  the Pi's supervisor (`pi/camera_server.py`, deployed on the robot —
+  see `../pi/README.md`) mints the credential with its own TURN key,
+  (re)starts `pi-webrtc` with it and returns the `iceServers` the
+  browser uses; on disconnect the browser best-effort POSTs
+  `/camera/stop` and the Pi also auto-kills the process at the
+  credential's expiry (releasing the camera). Every reconnect rotates a
+  fresh pair, so an expired credential is never reused.
+
+  The credential source is a build-time choice in `client/.env` (see
+  `.env.example`): the camera endpoint (above, recommended — the TURN
+  key stays on the Pi), browser-minted (`VITE_TURN_KEY_ID` +
+  `VITE_TURN_KEY_SECRET` — the key then ships in the bundle), or static
+  `VITE_TURN_URL` / `VITE_TURN_USERNAME` / `VITE_TURN_PASSWORD` (legacy
+  fallback). Vite inlines them at build time — rebuild the client after
+  changing them. Google STUN is always used; with no TURN configured at
+  all, the feed works when at least one side is directly reachable.
+
 ## Scripts
 
 ```sh
@@ -179,14 +221,17 @@ src/
     robotSocket.js         push WebSocket client (relay protocol)
     foxgloveSocket.js      foxglove.websocket.v1 client (bridge, subscribe-all)
     foxgloveMap.js         bridge message → dashboard role routing
+    cameraSocket.js        pi-webrtc wrapper: status mapping, backoff reconnect, short-lived TURN rotation (Cloudflare Realtime)
+    piwebrtc/              vendored PiCamera.js (AGPL-3.0): WebRTC + MQTT signaling for the Pi's camera
   components/
     AppShell.jsx           top bar + sub bar + panel + dialogs
     Header.jsx             logo, workspace, tabs, theme toggle, connection status
     SubBar.jsx             time-range filter, last update
+    CameraCard.jsx         full-width live-camera strip (Dashboard)
     icons.jsx              thin-stroke line icons
     charts.jsx             sparkline, gradient meter, risk bars, trend chart, size bars, segmented bar
     KpiCard, TrendCard, SizeCard, ClassesCard, RecentCard, SummaryStats, DetectionTable
     Snapshot, SnapshotDialog, ConnectDialog
   views/
-    Overview.jsx  MapView.jsx  LogView.jsx  GalleryView.jsx  TopicsView.jsx
+    Overview.jsx  LiveView.jsx  MapView.jsx  LogView.jsx  GalleryView.jsx  TopicsView.jsx
 ```

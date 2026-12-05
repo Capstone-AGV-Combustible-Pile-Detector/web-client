@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { useModalDialog } from "../lib/useModalDialog";
-import { IconX, IconPower } from "./icons";
+import { IconX, IconPower, IconVideo } from "./icons";
 import { toWsBase } from "../lib/url";
+import { DEFAULT_CAMERA } from "../lib/DashboardContext.jsx";
 
 const PROTOCOLS = {
   relay: "Pile Watch relay",
@@ -26,15 +27,22 @@ const validAddress = v => {
   }
 };
 
-export default function ConnectDialog({ initial, initialToken, initialProtocol = "relay", onConnect, onClose }) {
+export default function ConnectDialog({
+  initial, initialToken, initialProtocol = "relay",
+  initialCamera, onConnect, onClose,
+}) {
   const [value, setValue] = useState(initial);
   const [token, setToken] = useState(initialToken || "");
   const [protocol, setProtocol] = useState(PROTOCOLS[initialProtocol] ? initialProtocol : "relay");
+  const [cam, setCam] = useState(() =>
+    initialCamera ? { ...DEFAULT_CAMERA, ...initialCamera } : { ...DEFAULT_CAMERA }
+  );
   const [error, setError] = useState("");
   const ref = useModalDialog(onClose);
   const inputRef = useRef(null);
   useEffect(() => { inputRef.current?.focus(); }, []);
   const fox = protocol === "foxglove";
+  const setCamField = k => e => setCam(c => ({ ...c, [k]: e.target.value }));
   const submit = e => {
     e.preventDefault();
     if (!validAddress(value)) {
@@ -45,7 +53,19 @@ export default function ConnectDialog({ initial, initialToken, initialProtocol =
       );
       return;
     }
-    onConnect(value, token, protocol);
+    if (cam.enabled) {
+      const h = (cam.host || "").trim();
+      const u = (cam.uid || "").trim();
+      if (!h || /\s/.test(h)) {
+        setError("Camera: that host doesn't look right (e.g. whep.afrizallea.dev).");
+        return;
+      }
+      if (!u) {
+        setError("Camera: the device UID is required (the Pi's pi_webrtc --uid).");
+        return;
+      }
+    }
+    onConnect(value, token, protocol, cam);
   };
   return (
     <dialog ref={ref} id="dlg">
@@ -86,6 +106,67 @@ export default function ConnectDialog({ initial, initialToken, initialProtocol =
             <input value={token} onChange={e => setToken(e.target.value)} autoComplete="off" />
           </label>
         )}
+
+        {/* Camera (pi-webrtc): an independent second connection — the live
+            feed runs alongside the data source above. Credentials are
+            minted automatically per session (Cloudflare Realtime TURN),
+            so the switch is all the viewer normally needs; the MQTT
+            signaling details live in the collapsed advanced section. */}
+        <div className="cam-sec">
+          <div className="cam-sec-head">
+            <span className="label"><IconVideo s={14} /> Camera (pi-webrtc)</span>
+            <button
+              type="button"
+              className={"switch" + (cam.enabled ? " on" : "")}
+              aria-pressed={cam.enabled}
+              onClick={() => { setCam(c => ({ ...c, enabled: !c.enabled })); if (error) setError(""); }}
+            >
+              <i></i> Live camera
+            </button>
+          </div>
+          {cam.enabled && (
+            <>
+              <p className="cam-note">
+                TURN credentials are minted automatically per session and the
+                Pi's camera is (re)started for you — nothing to configure.
+              </p>
+              <details className="cam-adv">
+                <summary>Advanced (MQTT signaling)</summary>
+                <div className="duo">
+                  <label className="field">
+                    <span>Device UID <span className="field-hint">(the Pi's pi_webrtc --uid — required)</span></span>
+                    <input value={cam.uid} onChange={setCamField("uid")} placeholder="e.g. 8f3a…" aria-invalid={!!error} />
+                  </label>
+                  <label className="field">
+                    <span>MQTT host <span className="field-hint">(the tunnel host, e.g. whep.afrizallea.dev)</span></span>
+                    <input value={cam.host} onChange={setCamField("host")} placeholder="whep.afrizallea.dev" aria-invalid={!!error} />
+                  </label>
+                </div>
+                <div className="duo">
+                  <label className="field">
+                    <span>MQTT path <span className="field-hint">(the broker's WebSocket path)</span></span>
+                    <input value={cam.path} onChange={setCamField("path")} placeholder="/cam" />
+                  </label>
+                  <label className="field">
+                    <span>MQTT port <span className="field-hint">(443 through a tunnel; 8884 direct)</span></span>
+                    <input value={cam.port} onChange={setCamField("port")} placeholder="443" inputMode="numeric" />
+                  </label>
+                </div>
+                <div className="duo">
+                  <label className="field">
+                    <span>MQTT username <span className="field-hint">(optional — only if the broker requires auth)</span></span>
+                    <input value={cam.user} onChange={setCamField("user")} autoComplete="off" />
+                  </label>
+                  <label className="field">
+                    <span>MQTT password <span className="field-hint">(optional)</span></span>
+                    <input value={cam.pass} onChange={setCamField("pass")} type="password" autoComplete="off" />
+                  </label>
+                </div>
+              </details>
+            </>
+          )}
+        </div>
+
         <div className="dlg-actions">
           <button type="button" className="btn" onClick={onClose}>Cancel</button>
           <button type="submit" className="btn pri">Save &amp; connect</button>

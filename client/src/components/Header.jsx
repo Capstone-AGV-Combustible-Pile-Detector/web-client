@@ -5,6 +5,7 @@ import { IconSun, IconMoon, LogoMark } from "./icons";
 
 const NAV = [
   { to: "/", label: "Dashboard", end: true },
+  { to: "/live", label: "Live" },
   { to: "/map", label: "Map" },
   { to: "/log", label: "Log" },
   { to: "/gallery", label: "Gallery" },

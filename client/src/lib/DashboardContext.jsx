@@ -3,6 +3,7 @@ import { risk } from "./risk";
 import { RobotSocket, toWsUrl } from "./robotSocket";
 import { FoxgloveSocket, toBridgeUrl } from "./foxgloveSocket";
 import { routeMessage } from "./foxgloveMap";
+import { CameraSocket } from "./cameraSocket";
 
 const Ctx = createContext(null);
 export const useDashboard = () => useContext(Ctx);
@@ -15,6 +16,21 @@ const readToken = () => {
 };
 const readProtocol = () => {
   try { return localStorage.getItem("pileProtocol") || "relay"; } catch { return "relay"; }
+};
+
+/* Camera (pi-webrtc) source config, stored separately from the data
+   source: the two connections are independent and can run together.
+   The host/port/path defaults are this deployment's tunnel; the uid is
+   per-Pi (the pi_webrtc --uid) and must be entered once. */
+export const DEFAULT_CAMERA = {
+  enabled: false, uid: "", host: "whep.afrizallea.dev", path: "/cam", port: "443", user: "", pass: "",
+};
+const readCamera = () => {
+  try {
+    const raw = localStorage.getItem("pileCamera");
+    if (!raw) return DEFAULT_CAMERA;
+    return { ...DEFAULT_CAMERA, ...JSON.parse(raw) };
+  } catch { return DEFAULT_CAMERA; }
 };
 
 /* Time ranges for the sub-bar filter; "all" = the whole buffer. */
@@ -43,6 +59,9 @@ export function DashboardProvider({ children }) {
   const [base, setBase] = useState(readBase);
   const [token, setToken] = useState(readToken);
   const [protocol, setProtocol] = useState(readProtocol);
+  const [camera, setCamera] = useState(readCamera);
+  const [camStatus, setCamStatus] = useState("offline"); // "offline" | "connecting" | "live" | "error"
+  const [cameraStream, setCameraStream] = useState(null); // remote MediaStream (null when no feed)
   const [data, setData] = useState([]);
   const [health, setHealth] = useState(null);
   const [status, setStatus] = useState("offline"); // "offline" | "connecting" | "live" | "error"
@@ -235,6 +254,34 @@ export function DashboardProvider({ children }) {
     };
   }, [base, token, protocol]);
 
+  /* Camera (pi-webrtc): a second, independent connection — the live feed
+     runs alongside the data source above, so the dashboard can show the
+     camera and the detections at the same time. The stream (when live)
+     is exposed so several <video> elements can share it (the dashboard
+     strip and the Live view). */
+  const camKey = JSON.stringify(camera);
+  useEffect(() => {
+    setCamStatus("offline");
+    setCameraStream(null);
+    if (!camera.enabled || !(camera.host || "").trim() || !(camera.uid || "").trim()) return;
+    const cam = new CameraSocket({
+      uid: camera.uid.trim(),
+      host: camera.host.trim(),
+      path: (camera.path || "").trim() || "/cam",
+      port: camera.port,
+      user: camera.user,
+      pass: camera.pass,
+      // The relay's access token doubles as the camera endpoint's
+      // credential (the Pi's supervisor checks the same value).
+      accessToken: (token || "").trim(),
+      onStatus: setCamStatus,
+      onStream: setCameraStream,
+    });
+    cam.connect();
+    return () => cam.close();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [camKey, token]);
+
   // Everything the views read is gated on "live": not connected (no address,
   // connecting, or a dropped connection) means every value stays 0.
   const live = status === "live";
@@ -258,17 +305,22 @@ export function DashboardProvider({ children }) {
     });
   }, [data, range, live]);
 
-  const connect = (b, t, p) => {
+  const connect = (b, t, p, cam) => {
     const bb = (b || "").trim();
     const tt = (t || "").trim();
     const pp = p === "foxglove" ? "foxglove" : "relay";
+    const cc = cam && cam.enabled
+      ? { ...DEFAULT_CAMERA, ...cam, uid: (cam.uid || "").trim(), host: (cam.host || "").trim() }
+      : { ...DEFAULT_CAMERA };
     setBase(bb);
     setToken(tt);
     setProtocol(pp);
+    setCamera(cc);
     try {
       localStorage.setItem("pileBase", bb);
       localStorage.setItem("pileToken", tt);
       localStorage.setItem("pileProtocol", pp);
+      localStorage.setItem("pileCamera", JSON.stringify(cc));
     } catch {}
     setConnectOpen(false);
   };
@@ -281,6 +333,7 @@ export function DashboardProvider({ children }) {
   return (
     <Ctx.Provider value={{
       base, token, protocol, status,
+      camera, camStatus, cameraStream,
       data: live ? data : EMPTY,
       rows, prevRows, range, setRange,
       health: live ? health : null,

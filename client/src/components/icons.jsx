@@ -18,6 +18,7 @@ export const IconPrinter = p => <I {...p}><path d="M6 9V3h12v6M6 18H4a2 2 0 0 1-
 export const IconLine = p => <I {...p}><path d="M3 16l4-5 4 3 5-7 5 4" /><path d="M3 21h18" /></I>;
 export const IconBar = p => <I {...p}><path d="M6 20v-6M12 20V8M18 20V4" /><path d="M3 21h18" /></I>;
 export const IconPower = p => <I {...p}><path d="M12 2v9" /><path d="M18.4 6.6a9 9 0 1 1-12.77.04" /></I>;
+export const IconVideo = p => <I {...p}><path d="m22 8-6 4 6 4V8Z" /><rect x="2" y="6" width="14" height="12" rx="2" /></I>;
 
 /* Brand mark: a little pile (three shrinking strata) in white on the green tile. */
 export const LogoMark = () => (

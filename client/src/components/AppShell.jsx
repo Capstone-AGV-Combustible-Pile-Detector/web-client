@@ -8,7 +8,7 @@ import ConnectDialog from "./ConnectDialog";
 /* .shell (topbar + subbar) → .page (gray) → .panel (white rounded container)
    → the routed view's bento grid. */
 export default function AppShell() {
-  const { openDetection, connectOpen, base, token, protocol, connect, setConnectOpen, setOpenId } = useDashboard();
+  const { openDetection, connectOpen, base, token, protocol, camera, connect, setConnectOpen, setOpenId } = useDashboard();
   return (
     <div className="shell">
       <Header />
@@ -24,6 +24,7 @@ export default function AppShell() {
           initial={base}
           initialToken={token}
           initialProtocol={protocol}
+          initialCamera={camera}
           onConnect={connect}
           onClose={() => setConnectOpen(false)}
         />
